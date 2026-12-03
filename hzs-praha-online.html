@@ -92,7 +92,7 @@ docs.forEach((d,i)=>{if(typeof d=="string")docs[i]={t:d}});
 const info=[{t:"Tíseňové volání",b:"V případě požáru nebo nehody volejte linku 150 nebo 112. Zůstaňte klidní, řeknete, kde se nacházíte a co se stalo."},{t:"Prevence požárů",b:"Nenechávejte bez dozoru vařič, svíčky ani nabíječky. Mějte doma hasicí přístroj a funkční detektor kouře."},{t:"Co dělat při požáru",b:"Opusťte prostor, zavřete dveře za sebou, nepoužívejte výtah a vyčkejte příjezdu jednotky."}],photos=[],vyjezdy=[],kontakty=[{t:"Tísňová linka hasičů",b:"150"},{t:"Evropské číslo tísňového volání",b:"112"}];
 const vsl=[];const onDuty=()=>[...(vsl.length?[{n:"Vedení",rank:"Plný přístup",pos:""}]:[]),...members.filter(m=>m.st=="Ve službě")];
 const DB={members,excuses,fleet,courses,docs,news,info,photos,vyjezdy,kontakty,vsl};
-const FIREBASE_CONFIG={apiKey:"VLOZ_SEM",authDomain:"VLOZ_SEM",projectId:"VLOZ_SEM",appId:"VLOZ_SEM"};
+const FIREBASE_CONFIG={apiKey:"AIzaSyDVYXnNVAHFZgCGeW4-WbX35q47Ow8t9nA",authDomain:"kuba4c-e3bef.firebaseapp.com",projectId:"kuba4c-e3bef",appId:"1:530719086635:web:7dd30e268be5445b11726e"};
 const COLS=["members","excuses","fleet","courses","docs","news","info","vyjezdy","kontakty","vsl"];
 const cols=()=>{const o={};COLS.forEach(k=>o[k]=JSON.parse(JSON.stringify(DB[k])));return o};
 [members,excuses,fleet,courses,news,vyjezdy].forEach(a=>{a.length=0});
