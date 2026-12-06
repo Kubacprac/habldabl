@@ -115,9 +115,9 @@ const now=cols();let next=LM;if(JSON.stringify(now)!==JSON.stringify(mine)){next
 applyCols(next);auditSync();BASEJ=JSON.stringify(LM);st("Online ✓ uloženo")}while(PEND)}catch(e){st("Chyba ukládání, zkontroluj připojení")}SV=0;rerender()}
 function save(){if(!READY)return;auditDiff();if(JSON.stringify(cols())===BASEJ)return;clearTimeout(FT);FT=setTimeout(flush,400)}
 function rerender(){const ae=document.activeElement,tb=ae&&ae.closest&&ae.closest(".tb,.emos"),ty=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.value,fl=[...document.querySelectorAll("main input,main textarea")].some(x=>x.value&&x.type!="checkbox"&&x.id!="q"&&x.id!="lq"&&x.id!="msg");if($("#dlg").open||ty||tb||fl){RR=1;return}RR=0;const sv={};document.querySelectorAll("main input[id],main textarea[id]").forEach(x=>{if(x.type!="checkbox"&&x.value)sv[x.id]=x.value});const aid=ae&&ae.id;render();for(const i in sv){const n=document.getElementById(i);if(n&&!n.value){n.value=sv[i];n.dispatchEvent(new Event("input",{bubbles:true}))}}const an=aid&&document.getElementById(aid);if(an&&/INPUT|TEXTAREA/.test(an.tagName))an.focus()}
-let LOGSUB=0;function lgHook(e){if(FS)FS.collection("log").add(e)}
-function subLog(){if(LOGSUB||!FS)return;LOGSUB=1;FS.collection("log").orderBy("ts","desc").limit(500).onSnapshot(sn=>{log.length=0;sn.forEach(d=>log.push(d.data()));rerender()},()=>{})}
-let STSUB=0;function subStiz(){if(STSUB||!FS)return;STSUB=1;FS.collection("complaints").orderBy("ts","desc").limit(300).onSnapshot(sn=>{stiz.length=0;sn.forEach(d=>stiz.push({id:d.id,...d.data()}));auditSync();rerender()},()=>{})}
+let LOGSUB=0;function lgHook(e){if(!FS)return Promise.reject(new Error("Firebase není připojen"));return FS.collection("log").add(e).catch(err=>{st("Chyba ukládání logu: "+(err.code||err.message));throw err})}
+function subLog(){if(LOGSUB||!FS)return;LOGSUB=1;FS.collection("log").orderBy("ts","desc").limit(500).onSnapshot(sn=>{log.length=0;sn.forEach(d=>log.push(d.data()));rerender()},err=>{LOGSUB=0;st("Nelze načíst Log změn: "+(err.code||err.message))})}
+let STSUB=0;function subStiz(){if(STSUB||!FS)return;STSUB=1;FS.collection("complaints").orderBy("ts","desc").limit(300).onSnapshot(sn=>{stiz.length=0;sn.forEach(d=>stiz.push({id:d.id,...d.data()}));auditSync();rerender()},err=>{STSUB=0;st("Nelze načíst Stížnosti: "+(err.code||err.message))})}
 function initFS(){try{if(/VLOZ/.test(FIREBASE_CONFIG.projectId)){st("Chybí nastavení databáze (Firebase)");return}
 firebase.initializeApp(FIREBASE_CONFIG);FS=firebase.firestore();REF=FS.collection("hzs").doc("state");
 REF.onSnapshot(onState,e=>st("Offline: "+(e.code||e.message)));
@@ -161,18 +161,16 @@ for(const [q,x] of cm){if(!pm.has(q))lg("přidáno",k,objL(k,x),k=="vsl"?"Veden�
 for(const [q,x] of pm)if(!cm.has(q))lg("smazáno",k,objL(k,x),k=="vsl"?"Vedení ukončilo službu":descr(k,x))}}
 document.addEventListener("click",e=>{const b=e.target.closest("button,a");if(b)ACT=((b.textContent||"").trim().slice(0,40)||"klik")+" · "+(location.hash||"#")},true);
 const oecOk=v=>/^100\S*$/.test((v||"").trim());
-function saveStiz(o){if(typeof FS!="undefined"&&FS){const {id,...r}=o;FS.collection("complaints").add(r);lg("přidáno","stiz",o.no,descr("stiz",o),"Odeslat stížnost")}else stiz.unshift(o)}
+async function saveStiz(o){if(!FS)throw new Error("Databáze není připojena. Stížnost nebyla odeslána.");const {id,...r}=o;const doc=await FS.collection("complaints").add(r);try{await lgHook({ts:Date.now(),by:"Občan",rl:"Podání stížnosti",act:"přidáno",sec:"Stížnosti",obj:o.no||doc.id,det:descr("stiz",o),how:"Odeslat stížnost",dev:devInfo()})}catch(err){}return doc.id}
 const memberMatch=c=>{const i=members.findIndex(x=>(c.noec&&x.oec==c.noec)||(c.nvz&&(x.vz||"").toLowerCase()==c.nvz.toLowerCase()));if(i<0)return " – <b>nenalezen v evidenci</b>";const m=members[i];return ` – <button type="button" class="sm" data-mv="${i}">${esc(m.n)}</button>${m.vz?" ("+esc(m.vz)+")":""} <a href="#clenove" data-q="${esc(m.oec||m.n)}">zobrazit v Členech</a>`};
 let STDONE="";
-function bindStiz(){const sn=$("#snew");if(sn){sn.onclick=()=>{STDONE="";render()};return}const f=$("#sf2");if(!f)return;f.onsubmit=e=>{e.preventDefault();const g=i=>($("#"+i).value||"").trim(),er=$("#sterr");er.textContent="";
+function bindStiz(){const sn=$("#snew");if(sn){sn.onclick=()=>{STDONE="";render()};return}const f=$("#sf2");if(!f)return;f.onsubmit=async e=>{e.preventDefault();const submit=f.querySelector("button[type=submit],button:not([type])");if(submit)submit.disabled=true;const g=i=>($("#"+i).value||"").trim(),er=$("#sterr");er.textContent="";
 const kdo=g("sk1"),kont=g("sk3"),noec=g("sn3"),dv=g("sdv");
 if(!oecOk(noec)){er.textContent="Stížnost nelze přijmout: osobní evidenční číslo člena musí začínat 100.";return}
 if(!kdo||!kont||!dv){er.textContent="Vyplň všechna povinná pole.";return}
 let last=0;try{last=+localStorage.getItem("hzs_lc")||0}catch(x){}if(Date.now()-last<30000){er.textContent="Počkej prosím chvíli před odesláním další stížnosti.";return}
 const d=new Date(),no="S-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
-saveStiz({id:uid(),no,ts:Date.now(),t:d.toLocaleString("cs-CZ"),kdo,kont,noec,dat:g("sdt"),dv,s:"Nová",poz:""});
-try{localStorage.setItem("hzs_lc",String(Date.now()))}catch(x){}
-STDONE=no;render()}}
+try{await saveStiz({id:uid(),no,ts:Date.now(),t:d.toLocaleString("cs-CZ"),kdo,kont,noec,dat:g("sdt"),dv,s:"Nová",poz:""});try{localStorage.setItem("hzs_lc",String(Date.now()))}catch(x){}STDONE=no;render()}catch(err){er.textContent="Stížnost se nepodařilo uložit: "+(err.code||err.message)+". Zkontroluj pravidla Firestore.";if(submit)submit.disabled=false}}}
 const V={
 stiznost(){if(STDONE)return hd("Podání stížnosti")+`<div class="card" style="max-width:720px"><h3>Stížnost byla přijata</h3><p>Číslo stížnosti: <b>${esc(STDONE)}</b>. Uschovej si ho. Stížnost projedná velitel nebo vedení HZS.</p><button id="snew">Podat další stížnost</button></div>`;return hd("Podání stížnosti")+`<div class="card" style="max-width:720px"><form id="sf2"><h3>Kdo podává stížnost</h3><label>Jméno a příjmení<input id="sk1" required></label><label>Kontakt (povinné)<input id="sk3" required></label><h3>Na koho</h3><label>OEČ člena (povinné, začíná 100)<input id="sn3" required inputmode="numeric" placeholder="100…"></label><h3>Důvod</h3><label>Datum a čas události (nepovinné)<input id="sdt"></label><label>Důvod stížnosti${tbar("sdv")}<textarea id="sdv" rows="6" required></textarea></label><p class="bad" id="sterr"></p><button>Odeslat stížnost</button></form></div>`},
 stiznosti(){if(!(UID=="vedeni"||(role>=1&&!isRO())))return hd("Stížnosti")+`<div class="card"><p>Tuto sekci vidí jen velitel a vedení.</p></div>`;if(typeof subStiz=="function")subStiz();
