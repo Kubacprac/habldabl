@@ -120,9 +120,11 @@ function subLog(){if(LOGSUB||!FS)return;LOGSUB=1;FS.collection("log").orderBy("t
 let STSUB=0;function subStiz(){if(STSUB||!FS)return;STSUB=1;FS.collection("complaints").orderBy("ts","desc").limit(300).onSnapshot(sn=>{stiz.length=0;sn.forEach(d=>stiz.push({id:d.id,...d.data()}));auditSync();rerender()},err=>{STSUB=0;st("Nelze načíst Stížnosti: "+(err.code||err.message))})}
 function initFS(){try{if(/VLOZ/.test(FIREBASE_CONFIG.projectId)){st("Chybí nastavení databáze (Firebase)");return}
 firebase.initializeApp(FIREBASE_CONFIG);FS=firebase.firestore();REF=FS.collection("hzs").doc("state");
+// Trvale načítej také stížnosti a log, nejen po otevření jejich sekce.
+subStiz();subLog();
 REF.onSnapshot(onState,e=>st("Offline: "+(e.code||e.message)));
-FS.collection("photos").orderBy("ts").onSnapshot(sn=>{photos.length=0;sn.forEach(d=>photos.push({id:d.id,...d.data()}));auditSync();rerender()},()=>{});
-FS.collection("msgs").orderBy("ts").limitToLast(300).onSnapshot(sn=>{for(const k in chans)chans[k]=[];sn.forEach(d=>{const m=d.data();(chans[m.c]=chans[m.c]||[]).push([m.n,m.x,m.tm,d.id])});rerender()},()=>{})}catch(e){st("Chyba databáze: "+e.message)}}
+FS.collection("photos").orderBy("ts").onSnapshot(sn=>{photos.length=0;sn.forEach(d=>photos.push({id:d.id,...d.data()}));auditSync();rerender()},e=>st("Nelze načíst fotky: "+(e.code||e.message)));
+FS.collection("msgs").orderBy("ts").limitToLast(300).onSnapshot(sn=>{for(const k in chans)chans[k]=[];sn.forEach(d=>{const m=d.data();(chans[m.c]=chans[m.c]||[]).push([m.n,m.x,m.tm,d.id])});rerender()},e=>st("Nelze načíst zprávy: "+(e.code||e.message)))}catch(e){st("Chyba databáze: "+e.message)}}
 const secs=[["dashboard","Přehled",0],["obcane","Občan – přehled",0],["vyjezdy","Občan – výjezdy",0],["kontakty","Občan – kontakty",0],["fotky","Občan – fotky",0],["stiznost","Občan – podání stížnosti",0],["messenger","Messenger",0],["profil","Můj profil",0],["omluvenky","Omluvenky",0],["sluzba","Docházka",0],["clenove","Členové",0],["vozy","Vozový park",1],["skoleni","Školení",0],["dokumenty","Dokumenty",0],["oznameni","Oznámení",0],["stiznosti","Stížnosti (HZS)",8],["log","Log změn",9]];
 const stTag=s=>({"Ve službě":"ok","Mimo službu":"mute","Pozastavený":"bad","Čeká":"warn","Schváleno":"ok","Zamítnuto":"bad","Probíhá":"warn","Ukončeno":"mute","Připraveno":"ok","Ve výjezdu":"warn","V opravě":"bad","Omluven":"bad","Nová":"warn","V řešení":"warn","Uznána":"ok","Neuznána":"bad","Odložena":"mute"}[s]||"mute");
 const tag=s=>`<span class="tag ${stTag(s)}">${esc(s)}</span>`;
@@ -166,9 +168,9 @@ const memberMatch=c=>{const i=members.findIndex(x=>(c.noec&&x.oec==c.noec)||(c.n
 let STDONE="";
 function bindStiz(){const sn=$("#snew");if(sn){sn.onclick=()=>{STDONE="";render()};return}const f=$("#sf2");if(!f)return;f.onsubmit=async e=>{e.preventDefault();const submit=f.querySelector("button[type=submit],button:not([type])");if(submit)submit.disabled=true;const g=i=>($("#"+i).value||"").trim(),er=$("#sterr");er.textContent="";
 const kdo=g("sk1"),kont=g("sk3"),noec=g("sn3"),dv=g("sdv");
-if(!oecOk(noec)){er.textContent="Stížnost nelze přijmout: osobní evidenční číslo člena musí začínat 100.";return}
-if(!kdo||!kont||!dv){er.textContent="Vyplň všechna povinná pole.";return}
-let last=0;try{last=+localStorage.getItem("hzs_lc")||0}catch(x){}if(Date.now()-last<30000){er.textContent="Počkej prosím chvíli před odesláním další stížnosti.";return}
+if(!oecOk(noec)){er.textContent="Stížnost nelze přijmout: osobní evidenční číslo člena musí začínat 100.";if(submit)submit.disabled=false;return}
+if(!kdo||!kont||!dv){er.textContent="Vyplň všechna povinná pole.";if(submit)submit.disabled=false;return}
+let last=0;try{last=+localStorage.getItem("hzs_lc")||0}catch(x){}if(Date.now()-last<30000){er.textContent="Počkej prosím chvíli před odesláním další stížnosti.";if(submit)submit.disabled=false;return}
 const d=new Date(),no="S-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
 try{await saveStiz({id:uid(),no,ts:Date.now(),t:d.toLocaleString("cs-CZ"),kdo,kont,noec,dat:g("sdt"),dv,s:"Nová",poz:""});try{localStorage.setItem("hzs_lc",String(Date.now()))}catch(x){}STDONE=no;render()}catch(err){er.textContent="Stížnost se nepodařilo uložit: "+(err.code||err.message)+". Zkontroluj pravidla Firestore.";if(submit)submit.disabled=false}}}
 const V={
