@@ -116,8 +116,8 @@ applyCols(next);auditSync();BASEJ=JSON.stringify(LM);st("Online ✓ uloženo")}w
 function save(){if(!READY)return;auditDiff();if(JSON.stringify(cols())===BASEJ)return;clearTimeout(FT);FT=setTimeout(flush,400)}
 function rerender(){const ae=document.activeElement,tb=ae&&ae.closest&&ae.closest(".tb,.emos"),ty=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.value,fl=[...document.querySelectorAll("main input,main textarea")].some(x=>x.value&&x.type!="checkbox"&&x.id!="q"&&x.id!="lq"&&x.id!="msg");if($("#dlg").open||ty||tb||fl){RR=1;return}RR=0;const sv={};document.querySelectorAll("main input[id],main textarea[id]").forEach(x=>{if(x.type!="checkbox"&&x.value)sv[x.id]=x.value});const aid=ae&&ae.id;render();for(const i in sv){const n=document.getElementById(i);if(n&&!n.value){n.value=sv[i];n.dispatchEvent(new Event("input",{bubbles:true}))}}const an=aid&&document.getElementById(aid);if(an&&/INPUT|TEXTAREA/.test(an.tagName))an.focus()}
 let LOGSUB=0;function lgHook(e){if(FS)FS.collection("log").add(e).catch(()=>st("Chyba zápisu do logu: zkontroluj pravidla databáze"))}
-function subLog(){if(LOGSUB||!FS)return;LOGSUB=1;FS.collection("log").orderBy("ts","desc").limit(500).onSnapshot(sn=>{log.length=0;sn.forEach(d=>log.push(d.data()));rerender()},()=>{})}
-let STSUB=0;function subStiz(){if(STSUB||!FS)return;STSUB=1;FS.collection("complaints").orderBy("ts","desc").limit(300).onSnapshot(sn=>{stiz.length=0;sn.forEach(d=>stiz.push({id:d.id,...d.data()}));auditSync();rerender()},()=>{})}
+function subLog(){if(LOGSUB||!FS)return;LOGSUB=1;FS.collection("log").orderBy("ts","desc").limit(500).onSnapshot(sn=>{log.length=0;sn.forEach(d=>log.push(d.data()));rerender()},e=>st("Chyba logu: "+(e.code||e.message)))}
+let STSUB=0;function subStiz(){if(STSUB||!FS)return;STSUB=1;FS.collection("complaints").orderBy("ts","desc").limit(300).onSnapshot(sn=>{stiz.length=0;sn.forEach(d=>stiz.push({id:d.id,...d.data()}));auditSync();rerender()},e=>st("Chyba stížností: "+(e.code||e.message)))}
 function initFS(){try{
 if(!window.firebase||!firebase.firestore){st("Chyba: Firebase SDK se nenačetlo");return}
 if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
